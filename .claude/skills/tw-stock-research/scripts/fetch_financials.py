@@ -11,6 +11,10 @@ FinMind 的損益表是**單季值**，不需要還原（驗證於 2026-08）。
 FinMind 的現金流量表是**年初至今累計值**（2026-11 以 2454 季報核對發現），
 本腳本把它差分成單季值放在 operating_cash_flow，累計原值放在 operating_cash_flow_ytd。
 資產負債表是期末餘額。
+
+net_income 是**歸屬於母公司業主的淨利**，跟 EPS 同一個口徑；net_margin、roe_quarterly、
+net_income 的 QoQ／YoY 都用它算。含非控制權益的「本期淨利」放在 net_income_incl_nci。
+2026-11 昇達科(3491)併入巨頻後，2026Q3 兩者差 19,360 千元（7.2%），用錯口徑會讓淨利率、ROE 跟 EPS 對不上。
 """
 
 import argparse
@@ -82,7 +86,9 @@ def main():
     for d in quarters:
         i, b = inc[d], bal.get(d, {})
         revenue = i.get("Revenue")
-        net = i.get("IncomeAfterTaxes")
+        # 損益表裡的 EquityAttributableToOwnersOfParent 是「淨利歸屬於母公司業主」，
+        # 跟資產負債表同名科目（母公司業主權益）是不同的東西
+        net = i.get("EquityAttributableToOwnersOfParent")
         equity_parent = b.get("EquityAttributableToOwnersOfParent")
         capital = b.get("CapitalStock")
         shares = capital / 10 if capital else None  # 台股面額 10 元
@@ -93,6 +99,7 @@ def main():
             "operating_income": i.get("OperatingIncome"),
             "pretax_income": i.get("PreTaxIncome"),
             "net_income": net,
+            "net_income_incl_nci": i.get("IncomeAfterTaxes"),
             "eps": i.get("EPS"),
             "nonoperating": i.get("TotalNonoperatingIncomeAndExpense"),
             "gross_margin": pct(i.get("GrossProfit"), revenue),
@@ -140,7 +147,8 @@ def main():
             "name": info[0].get("stock_name") if info else None,
             "industry": info[0].get("industry_category") if info else None,
             "source": "FinMind API",
-            "source_note": "原始出處為公開資訊觀測站財報，經 FinMind 整理。損益與 operating_cash_flow 為單季值；operating_cash_flow_ytd 為年初至今累計原值。",
+            "source_note": "原始出處為公開資訊觀測站財報，經 FinMind 整理。損益與 operating_cash_flow 為單季值；operating_cash_flow_ytd 為年初至今累計原值。"
+                           "net_income 為歸屬於母公司業主淨利（與 EPS 同口徑）；net_income_incl_nci 為含非控制權益的本期淨利。",
             "mops_url": f"{MOPS_FS}?encodeURIComponent=1&run=Y&step=1&co_id={sid}",
             "unit": "新台幣元（比率為 %，EPS 為元）",
             "tier_hint": "L1（數字源自官方財報；若報告要標 L1 需在 MOPS 對得上，否則標 L2）",
